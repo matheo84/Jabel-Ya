@@ -147,6 +147,7 @@
       const dk = ent ? null : distA(c);
       return `<li class="item ${ent ? (fiado ? 'fiado' : 'entregado') : ''}" data-id="${esc(p.id)}">
         <div class="cab"><h3>${esc(c.nombre)}</h3><span class="precio">${Q(p.total)}</span></div>
+        ${c.fotos?.[0] && !ent ? `<img class="foto-casa" src="${esc(c.fotos[0])}" alt="Foto de la casa" loading="lazy">` : ''}
         ${dk != null ? `<div class="meta">📍 a ${textoDist(dk)} de ti</div>` : ''}
         <div>${esc(p.cantidad)} × ${esc(p.producto)} <span class="meta">(${Q(p.precio)} c/u)</span></div>
         ${c.direccion || c.zona || c.referencia ? `<div class="meta">${esc([c.direccion, c.zona].filter(Boolean).join(', '))}${c.referencia ? ' · ' + esc(c.referencia) : ''}</div>` : ''}
@@ -158,7 +159,9 @@
         <div class="acciones">
           ${ent ? '' : '<button class="btn ok" data-acc="entregar">✓ Marcar entregado</button>'}
           ${fiado ? '<button class="btn ok chico" data-acc="cobrar">💵 Cobrar</button>' : ''}
+          ${c.lat ? `<a class="btn primario chico" href="${esc(linkRuta(c))}" target="_blank" rel="noopener">🧭 Cómo llegar</a>` : (c.id && !ent ? '<button class="btn chico" data-acc="punto">📍 Guardar punto</button>' : '')}
           ${c.lat ? '<button class="btn chico" data-acc="ver-mapa">Ver en mapa</button>' : ''}
+          ${c.id ? '<button class="btn chico" data-acc="foto">📷 Foto</button>' : ''}
           ${c.telefono ? `<a class="btn chico" href="tel:${esc(telLimpio(c.telefono))}">Llamar</a>` : ''}
           <button class="btn chico" data-acc="avisar">Avisar</button>
           <button class="btn chico" data-acc="ficha">Casa</button>
@@ -183,6 +186,8 @@
     if (acc === 'deshacer') { p.estado = 'pendiente'; p.entregadoEn = null; p.pagado = false; p.pagadoEn = null; await guardarCambio('pedidos', p); refrescar(); toast('Pedido regresado a pendientes'); }
     if (acc === 'ver-mapa') { mostrar('mapa'); setTimeout(() => enfocar(c), 250); }
     if (acc === 'ficha' && c.id) abrirCliente(c);
+    if (acc === 'foto') fotoRapida(c);
+    if (acc === 'punto') guardarPunto(c);
     if (acc === 'avisar') abrirAviso(c, p.estado === 'entregado' ? 'gracias' : 'en-camino', 'Avisar al cliente', p);
     if (acc === 'editar') editarPedido(p);
     if (acc === 'borrar' && await confirmar(`¿Borrar el pedido de ${c.nombre}?`)) {
@@ -357,8 +362,9 @@
       ${c.fotos?.[0] ? `<img src="${esc(c.fotos[0])}" alt="Foto de la casa">` : ''}
       <div class="acciones">
         ${lista.length ? '<button class="btn ok chico" data-p="entregar">✓ Entregado</button>' : ''}
-        <a class="btn primario chico" href="${esc(linkRuta(c))}" target="_blank" rel="noopener">Cómo llegar</a>
+        <a class="btn primario chico" href="${esc(linkRuta(c))}" target="_blank" rel="noopener">🧭 Cómo llegar</a>
         ${c.telefono ? `<a class="btn chico" href="tel:${esc(telLimpio(c.telefono))}">Llamar</a>` : ''}
+        <button class="btn chico" data-p="foto">📷 Foto</button>
         <button class="btn chico" data-p="avisar">Avisar</button>
         <button class="btn chico" data-p="ficha">Casa</button>
       </div>`;
@@ -367,6 +373,7 @@
       if (!b) return;
       if (b.dataset.p === 'entregar') { mapa.closePopup(); entregar(lista); }
       if (b.dataset.p === 'ficha') abrirCliente(c);
+      if (b.dataset.p === 'foto') { mapa.closePopup(); fotoRapida(c); }
       if (b.dataset.p === 'avisar') abrirAviso(c, 'en-camino', 'Avisar al cliente', lista[0]);
     });
     return div;
@@ -509,6 +516,37 @@
       toast('Foto agregada. Toca Guardar.');
     } catch (err) { toast(err.message); }
   });
+
+  /* Foto rápida de la casa y punto GPS, desde el mapa o desde un pedido */
+  let fotoPara = null;
+  function fotoRapida(c) {
+    if (!c || !c.id) return;
+    fotoPara = c; $('#in-foto-rapida').click();
+  }
+  $('#in-foto-rapida').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    const c = fotoPara; fotoPara = null;
+    if (!f || !c) return;
+    try {
+      c.fotos = c.fotos || [];
+      c.fotos.unshift(await reducirFoto(f));
+      if (!c.lat && await confirmar(`¿Guardar también tu ubicación actual como punto GPS de ${c.nombre}?`)) {
+        try { Object.assign(c, await ubicacionActual()); } catch (err) { toast(err.message); }
+      }
+      await guardarCambio('clientes', c); refrescar();
+      toast('Foto de la casa guardada ✓');
+    } catch (err) { toast(err.message); }
+  });
+  async function guardarPunto(c) {
+    if (!c || !c.id) return;
+    if (!await confirmar(`¿Estás en la casa de ${c.nombre}? Se guarda tu ubicación actual como su punto GPS.`)) return;
+    try {
+      Object.assign(c, await ubicacionActual());
+      await guardarCambio('clientes', c); refrescar();
+      toast('Punto GPS guardado ✓ Ya sale en el mapa.');
+    } catch (err) { toast(err.message); }
+  }
 
   let fotoActual = -1;
   $('#fotos').addEventListener('click', (e) => {
@@ -866,9 +904,9 @@
   }
   function pintarUsuarios() {
     $('#lista-usuarios').innerHTML = usuarios.map((u) => `<li class="item" style="border-left-color:${u.activo ? 'var(--azul)' : 'var(--borde)'}">
-      <div class="cab"><h3>${esc(u.nombre)}</h3><span class="chip">${NOMBRE_ROL[u.rol] || u.rol}</span>${u.usuario.startsWith('cel-') ? ' <span class="chip ok">Enlace sin PIN</span>' : ''}</div>
+      <div class="cab"><h3>${esc(u.nombre)}</h3><span class="chip">${NOMBRE_ROL[u.rol] || u.rol}</span>${u.rol !== 'admin' ? (u.conAcceso === false ? ' <span class="chip no">Sin enlace</span>' : ' <span class="chip ok">Enlace sin PIN</span>') : ''}</div>
       <div class="meta">Usuario: ${esc(u.usuario)}${u.activo ? '' : ' · <b>Desactivado</b>'}</div>
-      <div class="acciones"><button class="btn chico" data-u="${esc(u.usuario)}" data-a="editar">Editar</button>
+      <div class="acciones">${u.rol !== 'admin' && u.activo ? `<button class="btn chico primario" data-u="${esc(u.usuario)}" data-a="enlace">🔗 ${u.conAcceso === false ? 'Crear enlace' : 'Nuevo enlace'}</button>` : ''}<button class="btn chico" data-u="${esc(u.usuario)}" data-a="editar">Editar</button>
       ${u.usuario === sheets.usuario ? '' : `<button class="btn chico peligro" data-u="${esc(u.usuario)}" data-a="borrar">Borrar</button>`}</div>
     </li>`).join('') || '<li class="vacio">Sin usuarios todavía.</li>';
   }
@@ -879,6 +917,13 @@
     if (b.dataset.a === 'editar') {
       fu.usuario.value = u.usuario; fu.usuario.readOnly = true; fu.nombre.value = u.nombre; fu.rol.value = u.rol; fu.pin.value = ''; fu.activo.checked = u.activo;
       $('#usuario-titulo').textContent = `Editar a ${u.nombre}`; fu.scrollIntoView({ behavior: 'smooth' });
+    }
+    if (b.dataset.a === 'enlace') {
+      if (u.conAcceso !== false && !await confirmar(`¿Crear un enlace nuevo para ${u.nombre}? El enlace que tenía antes deja de servir.`)) return;
+      b.disabled = true;
+      try { mostrarEnlace(await llamar({ accion: 'crearAcceso', datos: { usuario: u.usuario } }), u.nombre); }
+      catch (er) { toast(er.message); }
+      b.disabled = false;
     }
     if (b.dataset.a === 'borrar' && await confirmar(`¿Borrar el usuario ${u.usuario}? Sus pedidos se quedan en el Sheet.`)) {
       try { const r = await llamar({ accion: 'guardarUsuario', datos: { usuario: u.usuario, borrar: true } }); usuarios = r.usuarios; guardarLS('jabelya-usuarios', usuarios); pintarUsuarios(); toast('Usuario borrado'); }
@@ -898,20 +943,24 @@
     } catch (er) { toast(er.message); }
   });
   const fa = $('#form-acceso');
+  function mostrarEnlace(r, nombre) {
+    usuarios = r.usuarios; guardarLS('jabelya-usuarios', usuarios); pintarUsuarios();
+    const base = new URL('pedidos/', document.baseURI).href;
+    const api = sheets.url !== API_PREDETERMINADA ? `?api=${encodeURIComponent(sheets.url)}` : '';
+    const enlace = `${base}${api}#acceso=${r.usuario}.${r.clave}`;
+    $('#acceso-url').value = enlace;
+    $('#acceso-para').textContent = nombre ? `Enlace para ${nombre}` : 'Enlace creado';
+    $('#btn-acceso-whats').href = `https://wa.me/?text=${encodeURIComponent(`Hola${nombre ? ' ' + nombre : ''}, abre este enlace para entrar a la app de pedidos y reparto de ${NEGOCIO} (sin PIN). No lo compartas con nadie más:\n${enlace}`)}`;
+    $('#acceso-nuevo').hidden = false;
+    $('#acceso-nuevo').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toast('Enlace creado ✓ Mándalo ahora: no se vuelve a mostrar.');
+  }
   fa.addEventListener('submit', async (e) => {
     e.preventDefault();
     const boton = fa.querySelector('button.primario');
     boton.disabled = true;
     try {
-      const r = await llamar({ accion: 'crearAcceso', datos: { nombre: fa.nombre.value.trim(), rol: fa.rol.value } });
-      usuarios = r.usuarios; guardarLS('jabelya-usuarios', usuarios); pintarUsuarios();
-      const base = new URL('pedidos/', document.baseURI).href;
-      const api = sheets.url !== API_PREDETERMINADA ? `?api=${encodeURIComponent(sheets.url)}` : '';
-      const enlace = `${base}${api}#acceso=${r.usuario}.${r.clave}`;
-      $('#acceso-url').value = enlace;
-      $('#btn-acceso-whats').href = `https://wa.me/?text=${encodeURIComponent(`Abre este enlace para entrar a la app de pedidos de ${NEGOCIO} (sin PIN). No lo compartas con nadie más:\n${enlace}`)}`;
-      $('#acceso-nuevo').hidden = false;
-      toast('Enlace creado ✓ Mándalo ahora: no se vuelve a mostrar.');
+      mostrarEnlace(await llamar({ accion: 'crearAcceso', datos: { nombre: fa.nombre.value.trim(), rol: fa.rol.value } }), fa.nombre.value.trim());
       fa.nombre.value = '';
     } catch (er) { toast(er.message); }
     boton.disabled = false;
@@ -1018,7 +1067,7 @@
   /* ---------- Repartidor del pedido ---------- */
   function pintarSelectRepartidor(valor) {
     const lbl = $('#lbl-repartidor');
-    const activos = usuarios.filter((u) => u.activo);
+    const activos = usuarios.filter((u) => u.activo && u.rol !== 'pedidos');
     lbl.hidden = !(conectado() && rol() !== 'repartidor' && activos.length);
     if (lbl.hidden) { fp.repartidor.innerHTML = '<option value=""></option>'; return; }
     fp.repartidor.innerHTML = '<option value="">Sin asignar (solo lo ve el administrador)</option>' +
@@ -1267,12 +1316,14 @@
     box.hidden = false;
     box.innerHTML = `<div class="cab"><span class="hint">Siguiente entrega${d != null ? ` · a ${textoDist(d)}` : ''}</span><span class="hint">${ruta.length} parada(s)</span></div>
       <h3>${esc(c.nombre)}</h3>
+      ${c.fotos?.[0] ? `<img class="foto-casa" src="${esc(c.fotos[0])}" alt="Foto de la casa">` : ''}
       <div><b>${cant} garrafón(es)</b> · cobrar <b>${Q(total)}</b></div>
       ${c.referencia || c.direccion ? `<div class="meta">${esc([c.direccion, c.referencia].filter(Boolean).join(' · '))}</div>` : ''}
       <div class="acciones">
         <a class="btn primario" href="${esc(linkRuta(c))}" target="_blank" rel="noopener">🧭 Cómo llegar</a>
         <button class="btn ok" data-s="entregar">✓ Entregado</button>
         ${c.telefono ? `<a class="btn chico" href="tel:${esc(telLimpio(c.telefono))}">Llamar</a>` : ''}
+        <button class="btn chico" data-s="foto">📷 Foto</button>
         <button class="btn chico" data-s="avisar">Avisar</button>
         ${ruta.length > 1 ? `<a class="btn chico" href="${esc(rutaUrl)}" target="_blank" rel="noopener">Ruta completa</a>` : ''}
       </div>`;
@@ -1281,6 +1332,7 @@
       if (!b) return;
       if (b.dataset.s === 'entregar') entregar(lista);
       if (b.dataset.s === 'avisar') abrirAviso(c, 'en-camino', 'Avisar al cliente', lista[0]);
+      if (b.dataset.s === 'foto') fotoRapida(c);
     };
   }
 

@@ -153,6 +153,16 @@ La app de **Pedidos y reparto** no pide usuario ni PIN. Cada celular se conecta 
    - **iPhone**: primero agrega la app a inicio (Compartir → **Agregar a inicio**), ábrela y **pega el enlace** en el cuadro “¿Ya instalaste la app? Pega aquí el enlace”. En iPhone la app instalada no comparte datos con Safari.
 5. Al registrar un pedido, elige en **Repartidor** a qué celular le toca.
 
+### Repartidores ya incluidos
+
+Al publicar el script nuevo aparecen solos en **Usuarios** estos repartidores: **Juan Miguel, Herol Armas, Cristian Cán, Rony Cosigua, Mario Cán y Claudia Cán**. Para darle la app a cada uno:
+
+1. App del dueño → **Usuarios** → en su nombre toca **🔗 Crear enlace**.
+2. Toca **Enviar por WhatsApp** y mándaselo a su celular. Al abrirlo entra directo, sin PIN, y solo ve los pedidos que le asignes.
+3. Si cambia de celular o pierde el enlace, toca **🔗 Nuevo enlace**: el enlace anterior deja de servir.
+
+Para agregar o quitar nombres de esa lista, cambia `REPARTIDORES` al inicio de `Codigo.gs`, o agrégalos desde **Usuarios** en la app del dueño.
+
 **Si pierden un celular** o alguien deja de trabajar contigo: en **Usuarios**, toca **Borrar** en ese acceso (los que tienen la etiqueta “Enlace sin PIN”). Ese celular se desconecta en menos de un minuto.
 
 Tú sigues entrando a la **app del dueño** con tu usuario y PIN. Para usar la app de pedidos en tu propio celular, créate también un enlace.
@@ -176,6 +186,8 @@ Sugerencia: en tu celular instala **Pedidos y reparto** y **Dueño**. En el del 
 
 1. **App de pedidos → Nuevo**: toca un cliente frecuente en **Repetir pedido**, o llena el formulario y elige el repartidor.
 2. **Repartidor (misma app)**: abre el **Mapa**, sigue la **siguiente entrega** con **🧭 Cómo llegar** y, al llegar, **✓ Entregado → Pagó / Queda fiado**. Si la casa no tiene GPS, la app ofrece guardarlo en ese momento.
+   - En cada pedido y en cada punto del mapa hay **📷 Foto** (toma la foto de la casa con la cámara) y **🧭 Cómo llegar** (abre Google Maps con la ruta). Si la casa todavía no tiene punto, sale **📍 Guardar punto**: tócalo estando frente a la casa.
+   - La foto queda guardada con el cliente y aparece al abrir el pedido, en la tarjeta de la siguiente entrega y en el punto del mapa, para que el repartidor reconozca la casa.
 3. **Avisar**: manda el sticker y el mensaje por WhatsApp.
 4. **App del dueño**: revisa el **Resumen** y las gráficas, y cobra los fiados en **Cobros**.
 
@@ -192,7 +204,7 @@ Las fotos están en la carpeta **Jabel Ya - Fotos de casas** de tu Drive, compar
 
 ### Esta versión necesita el script nuevo
 
-Los enlaces sin PIN necesitan el `Codigo.gs` de esta versión. Pégalo en Apps Script (reemplazando todo, pero **conserva tu `ADMIN_PIN`**) y publica una versión nueva como se explica abajo.
+Los enlaces sin PIN y la lista de repartidores necesitan el `Codigo.gs` de esta versión. Pégalo en Apps Script (reemplazando todo, pero **conserva tu `ADMIN_PIN`**) y publica una versión nueva como se explica abajo.
 
 ### Si actualizas el código del script
 

@@ -227,6 +227,7 @@
           </div>
           <button class="btn primario">Crear enlace de acceso</button>
           <div id="acceso-nuevo" hidden>
+            <b id="acceso-para">Enlace creado</b>
             <p class="hint">Este enlace se muestra <b>solo una vez</b>. Mándalo ahora al celular:</p>
             <input id="acceso-url" readonly>
             <div class="acciones">
@@ -355,6 +356,7 @@
     </div>
   </dialog>
 
+  <input type="file" id="in-foto-rapida" accept="image/*" capture="environment" hidden>
   <div class="toast" id="toast" role="status" hidden></div>
 
   <script src="vendor/leaflet/leaflet.js"></script>

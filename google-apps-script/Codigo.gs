@@ -13,6 +13,10 @@ const ADMIN_USUARIO = 'juan';
 const ADMIN_NOMBRE = 'Juan';
 const ADMIN_PIN = '1234';
 
+// 2) Repartidores de Jabel Ya´. Se agregan solos a la hoja Usuarios si no están.
+//    Para que cada uno entre a la app, crea su enlace sin PIN en la app del Dueño → Usuarios → Enlace.
+const REPARTIDORES = ['Juan Miguel', 'Herol Armas', 'Cristian Cán', 'Rony Cosigua', 'Mario Cán', 'Claudia Cán'];
+
 const ZONA_HORARIA = 'America/Guatemala';
 const CARPETA_FOTOS = 'Jabel Ya - Fotos de casas';
 
@@ -66,10 +70,20 @@ function doPost(e) {
         // Enlace de acceso sin PIN para la app de pedidos: un usuario "cel-…" con una clave larga al azar.
         soloAdmin();
         const d = datos.datos || {};
-        const usuario = 'cel-' + Utilities.getUuid().replace(/-/g, '').slice(0, 6);
         const clave = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
         const lista = leerUsuarios();
-        lista.push({ usuario, nombre: String(d.nombre || 'Celular').trim().slice(0, 40), rol: d.rol === 'repartidor' ? 'repartidor' : 'pedidos', activo: true, pin_cifrado: cifrar(usuario, clave) });
+        let usuario;
+        const existente = d.usuario && lista.find((u) => u.usuario === String(d.usuario).toLowerCase());
+        if (existente) {
+          // Enlace nuevo para un usuario que ya existe (por ejemplo, un repartidor de la lista). El enlace anterior deja de servir.
+          if (existente.rol === 'admin') throw new Error('El administrador entra con su PIN, no con enlace');
+          usuario = existente.usuario;
+          existente.pin_cifrado = cifrar(usuario, clave);
+          existente.activo = true;
+        } else {
+          usuario = 'cel-' + Utilities.getUuid().replace(/-/g, '').slice(0, 6);
+          lista.push({ usuario, nombre: String(d.nombre || 'Celular').trim().slice(0, 40), rol: d.rol === 'repartidor' ? 'repartidor' : 'pedidos', activo: true, pin_cifrado: cifrar(usuario, clave) });
+        }
         guardarFilas(hoja('Usuarios'), TABLAS.Usuarios, lista);
         return responder({ ok: true, usuario, clave, usuarios: listaUsuarios() });
       }
@@ -96,10 +110,21 @@ function cifrar(usuario, pin) {
 function leerUsuarios() {
   const h = hoja('Usuarios');
   let lista = leer(h, TABLAS.Usuarios);
+  let cambio = false;
   if (!lista.length) {
     lista = [{ usuario: ADMIN_USUARIO.toLowerCase(), nombre: ADMIN_NOMBRE, rol: 'admin', activo: true, pin_cifrado: cifrar(ADMIN_USUARIO, ADMIN_PIN) }];
-    guardarFilas(h, TABLAS.Usuarios, lista);
+    cambio = true;
   }
+  // Repartidores de la lista que todavía no están (sin clave: no pueden entrar hasta que se les cree un enlace)
+  REPARTIDORES.forEach((nombre) => {
+    if (lista.some((u) => String(u.nombre).toLowerCase() === nombre.toLowerCase())) return;
+    let base = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 18);
+    let usuario = base, n = 2;
+    while (lista.some((u) => u.usuario === usuario)) usuario = base + '-' + (n++);
+    lista.push({ usuario, nombre, rol: 'repartidor', activo: true, pin_cifrado: '' });
+    cambio = true;
+  });
+  if (cambio) guardarFilas(h, TABLAS.Usuarios, lista);
   return lista;
 }
 
@@ -115,7 +140,7 @@ function autenticar(usuario, pin) {
   const fallos = Number(cache.get(llave) || 0);
   if (fallos >= MAX_INTENTOS) throw new Error('Demasiados intentos con PIN equivocado. Espera 15 minutos.');
   const u = leerUsuarios().find((x) => x.usuario === nombre);
-  if (!u || !u.activo || u.pin_cifrado !== cifrar(u.usuario, pin)) {
+  if (!u || !u.activo || !u.pin_cifrado || u.pin_cifrado !== cifrar(u.usuario, pin)) {
     cache.put(llave, String(fallos + 1), BLOQUEO_SEGUNDOS);
     return null;
   }
@@ -124,7 +149,7 @@ function autenticar(usuario, pin) {
 }
 
 function listaUsuarios() {
-  return leerUsuarios().map((u) => ({ usuario: u.usuario, nombre: u.nombre, rol: u.rol, activo: u.activo }));
+  return leerUsuarios().map((u) => ({ usuario: u.usuario, nombre: u.nombre, rol: u.rol, activo: u.activo, conAcceso: !!u.pin_cifrado }));
 }
 
 function guardarUsuario(d, yo) {
