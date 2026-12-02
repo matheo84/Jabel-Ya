@@ -26,6 +26,7 @@ const NUMEROS = ['lat', 'lng', 'precision', 'cantidad', 'precio', 'total', 'crea
 const BOOLEANOS = ['frecuente', 'pagado', 'activo'];
 const SOLO_LECTURA = ['cliente', 'fecha_pedido', 'fecha_entrega', 'fecha_pago'];
 
+// Roles: admin (dueño, entra con PIN), pedidos (enlace sin PIN, ve todo), repartidor (solo sus pedidos).
 // Lo que un repartidor puede cambiar (solo en sus pedidos y en las casas de esos pedidos).
 const CAMPOS_REPARTIDOR = {
   Pedidos: ['estado', 'entregadoEn', 'pagado', 'pagadoEn', 'actualizado'],
@@ -61,6 +62,17 @@ function doPost(e) {
         soloAdmin();
         guardarUsuario(datos.datos || {}, yo);
         return responder({ ok: true, usuarios: listaUsuarios() });
+      case 'crearAcceso': {
+        // Enlace de acceso sin PIN para la app de pedidos: un usuario "cel-…" con una clave larga al azar.
+        soloAdmin();
+        const d = datos.datos || {};
+        const usuario = 'cel-' + Utilities.getUuid().replace(/-/g, '').slice(0, 6);
+        const clave = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8);
+        const lista = leerUsuarios();
+        lista.push({ usuario, nombre: String(d.nombre || 'Celular').trim().slice(0, 40), rol: d.rol === 'repartidor' ? 'repartidor' : 'pedidos', activo: true, pin_cifrado: cifrar(usuario, clave) });
+        guardarFilas(hoja('Usuarios'), TABLAS.Usuarios, lista);
+        return responder({ ok: true, usuario, clave, usuarios: listaUsuarios() });
+      }
       case 'cambiarPin':
         guardarUsuario({ usuario: yo.usuario, nombre: yo.nombre, rol: yo.rol, activo: true, pin: datos.nuevoPin }, yo);
         return responder({ ok: true });
@@ -124,7 +136,7 @@ function guardarUsuario(d, yo) {
     guardarFilas(hoja('Usuarios'), TABLAS.Usuarios, lista.filter((x) => x.usuario !== usuario));
     return;
   }
-  const rol = d.rol === 'admin' ? 'admin' : 'repartidor';
+  const rol = ['admin', 'pedidos'].indexOf(d.rol) >= 0 ? d.rol : 'repartidor';
   if (usuario === yo.usuario && (rol !== 'admin' && yo.rol === 'admin' || d.activo === false)) throw new Error('No puedes quitarte el acceso a ti mismo');
   let u = lista.find((x) => x.usuario === usuario);
   if (!u) {
@@ -145,7 +157,8 @@ function guardarUsuario(d, yo) {
 /* ---------------- Pedidos y clientes ---------------- */
 
 function sincronizar(datos, yo) {
-  const admin = yo.rol === 'admin';
+  // "pedidos" (enlace sin PIN) ve y cambia todos los pedidos, igual que el administrador, pero no maneja usuarios.
+  const admin = yo.rol === 'admin' || yo.rol === 'pedidos';
   const hC = hoja('Clientes'), hP = hoja('Pedidos');
   const clientes = indexar(leer(hC, TABLAS.Clientes));
   const pedidos = indexar(leer(hP, TABLAS.Pedidos));

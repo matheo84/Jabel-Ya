@@ -22,7 +22,8 @@ En la app de pedidos no hay pestaña de ajustes. Solo se abre una pantalla peque
 - **Clientes**: fotos y punto GPS de cada casa, ⭐ frecuente y **↻ Repetir pedido**.
 - **Entregar y cobrar**: al marcar entregado pregunta **💵 Pagó** o **📒 Queda fiado**. En **Pedidos → Entregados** arriba sale el **cierre de hoy**: garrafones entregados, cuánto se cobró y cuánto quedó fiado (para cuadrar el dinero con el repartidor).
 - **Avisos con stickers** por WhatsApp.
-- Si entra un **repartidor**, solo ve los pedidos que le asignaste, y no aparece la pestaña **Nuevo**.
+- **No pide PIN**: cada celular se conecta una vez con un enlace de acceso que crea el dueño (ver el paso 3).
+- Si el enlace es de **repartidor**, solo ve los pedidos que le asignaste, y no aparece la pestaña **Nuevo**.
 
 ### App del dueño
 - **Resumen** por **día, semana o mes** (con flechas para ver periodos anteriores): vendido, garrafones, cobrado, fiado, y cuánto subió o bajó contra el periodo anterior.
@@ -32,7 +33,7 @@ En la app de pedidos no hay pestaña de ajustes. Solo se abre una pantalla peque
 - **Usuarios** y **Ajustes** (precio del garrafón, copia de seguridad).
 - Si un repartidor intenta entrar aquí, la app no le muestra nada.
 
-Las dos apps comparten la sesión en el mismo celular: si entras en una, ya estás dentro en la otra.
+Las dos apps están separadas: la de pedidos no tiene nada del dueño (ni reportes, ni usuarios, ni ajustes, ni enlaces a la app del dueño).
 
 Cada celular guarda una copia de los datos, así que la app sigue funcionando sin señal. Cuando vuelve el internet, los cambios se suben solos (cada minuto y unos segundos después de cada cambio). Arriba se ve el estado: **✓ Sheets 10:35** (todo subido), **⟳ 2 por subir** o **Sin señal**. Al tocarlo se sincroniza en ese momento.
 
@@ -127,7 +128,7 @@ Se hace **una sola vez**, desde la computadora, con la cuenta de Google de la pu
 2. **Ejecutar como**: **Yo**. **Quién tiene acceso**: **Cualquier usuario**.
 3. **Implementar** y copia la **URL de la aplicación web** (termina en `/exec`).
 
-> “Cualquier usuario” solo significa que la app puede llegar al script. Nadie puede leer ni cambiar datos sin un **usuario y PIN** válidos.
+> “Cualquier usuario” solo significa que la app puede llegar al script. Nadie puede leer ni cambiar datos sin un **usuario y PIN** o un **enlace de acceso** válidos.
 
 ### Entrar como administrador
 
@@ -135,18 +136,26 @@ Se hace **una sola vez**, desde la computadora, con la cuenta de Google de la pu
 2. Escribe tu usuario (`juan`), tu PIN, y en **Dirección de Google Sheets** pega la URL del script.
 3. Toca **Entrar**. Si ya tenías pedidos en ese celular, se suben a la hoja.
 
-> La dirección del script de Jabel Ya´ ya viene escrita en `app.js` (`API_PREDETERMINADA`), así que en la pantalla de entrar solo hace falta usuario y PIN. Si algún día publicas el script con otra URL, cámbiala ahí.
+> La dirección del script de Jabel Ya´ ya viene escrita en `app.js` (`API_PREDETERMINADA`), así que en la app del dueño solo hace falta usuario y PIN, y los enlaces de acceso funcionan sin configurar nada. Si algún día publicas el script con otra URL, cámbiala ahí.
 
 ---
 
-## 3. Agregar al repartidor
+## 3. Conectar la app de pedidos (sin PIN)
 
-1. En la app del dueño: **Usuarios → Agregar usuario**.
-2. Escribe el usuario (por ejemplo `pedro`, sin espacios ni tildes), el nombre, el rol **Repartidor** y un **PIN**. Toca **Guardar usuario**.
-3. Toca **Copiar enlace para el repartidor** y mándaselo por WhatsApp junto con su usuario y PIN. El enlace abre la app de pedidos y reparto; él solo escribe usuario y PIN y la instala.
-4. Al registrar un pedido, elige en **Repartidor** a quién le toca. El repartidor solo ve los pedidos asignados a él. Los pedidos “Sin asignar” solo los ve el administrador.
+La app de **Pedidos y reparto** no pide usuario ni PIN. Cada celular se conecta **una sola vez** con un **enlace de acceso** que creas en la app del dueño:
 
-Desde **Usuarios** (app del dueño) puedes **Editar** (cambiar nombre, rol o PIN), **desactivar** o **borrar** a un usuario. Cada quien puede cambiar su PIN tocando el **logo** de arriba → **Mi cuenta → Cambiar mi PIN**. Al **Cerrar sesión**, los datos se borran de ese celular (siguen en el Sheet).
+1. En la app del dueño: **Usuarios → Accesos sin PIN para la app de pedidos**.
+2. Escribe un nombre para el celular (por ejemplo “Celular de Pedro” o “Celular de la tienda”) y elige qué puede ver:
+   - **Todos los pedidos**: para quien toma pedidos. Ve todo, registra pedidos nuevos, entrega y cobra.
+   - **Solo sus entregas (repartidor)**: solo ve los pedidos que le asignes y no puede crear pedidos.
+3. Toca **Crear enlace de acceso** y luego **Enviar por WhatsApp** (o **Copiar enlace**). El enlace se muestra **una sola vez**: mándalo en ese momento. Si se pierde, crea otro.
+4. En el otro celular, abre el enlace: entra directo a la app, sin PIN. Después instálala (Android: menú ⋮ → **Instalar app**).
+   - **iPhone**: primero agrega la app a inicio (Compartir → **Agregar a inicio**), ábrela y **pega el enlace** en el cuadro “¿Ya instalaste la app? Pega aquí el enlace”. En iPhone la app instalada no comparte datos con Safari.
+5. Al registrar un pedido, elige en **Repartidor** a qué celular le toca.
+
+**Si pierden un celular** o alguien deja de trabajar contigo: en **Usuarios**, toca **Borrar** en ese acceso (los que tienen la etiqueta “Enlace sin PIN”). Ese celular se desconecta en menos de un minuto.
+
+Tú sigues entrando a la **app del dueño** con tu usuario y PIN. Para usar la app de pedidos en tu propio celular, créate también un enlace.
 
 ---
 
@@ -180,6 +189,10 @@ Sugerencia: en tu celular instala **Pedidos y reparto** y **Dueño**. En el del 
 - Las columnas `id`, `clienteId`, `creado`, `entregadoEn`, `pagadoEn`, `actualizado` y `pin_cifrado` las usa la app: **no las cambies**.
 
 Las fotos están en la carpeta **Jabel Ya - Fotos de casas** de tu Drive, compartidas con “cualquier persona con el enlace” para que la app las muestre.
+
+### Esta versión necesita el script nuevo
+
+Los enlaces sin PIN necesitan el `Codigo.gs` de esta versión. Pégalo en Apps Script (reemplazando todo, pero **conserva tu `ADMIN_PIN`**) y publica una versión nueva como se explica abajo.
 
 ### Si actualizas el código del script
 

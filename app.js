@@ -717,6 +717,7 @@
   const API_PREDETERMINADA = 'https://script.google.com/macros/s/AKfycbwsRz7KDfIXbmhIzPFyDd6-YLuBvgV8UQtUarj99NoXTA37zWo7y7AAbJzFhc1qPuqwCA/exec';
   const apiEnlace = new URLSearchParams(location.search).get('api') || '';
 
+  const NOMBRE_ROL = { admin: 'Administrador', pedidos: 'Pedidos', repartidor: 'Repartidor' };
   function aplicarRol() {
     document.body.dataset.rol = rol();
     if (MODO === 'dueno' && rol() !== 'admin') setTimeout(() => toast('Esta app es solo para el dueño. Entra con un usuario administrador.'), 300);
@@ -744,41 +745,64 @@
     const cred = { url, usuario: fe.usuario.value.trim().toLowerCase(), pin: fe.pin.value.trim() };
     const boton = fe.querySelector('button');
     boton.disabled = true; boton.textContent = 'Entrando…'; err.textContent = '';
-    try {
+    try { await entrarCon(cred); }
+    catch (er) { err.textContent = er.message; }
+    finally { boton.disabled = false; boton.textContent = 'Entrar'; }
+  });
+
+  // Entra con usuario y PIN (app del dueño) o con el enlace de acceso (app de pedidos, sin PIN).
+  async function entrarCon(cred) {
       const r = await llamar({ accion: 'entrar' }, cred);
+      if (MODO === 'dueno' && r.rol !== 'admin') throw new Error('Esta app es solo para el dueño (usuario administrador).');
       const otroUsuario = sheets.usuario && sheets.usuario !== r.usuario;
-      if (r.rol !== 'admin' || otroUsuario) {
+      if (r.rol === 'repartidor' || otroUsuario) {
         // El repartidor solo ve lo suyo: se limpia lo que hubiera en este celular.
         await DB.vaciar('clientes'); await DB.vaciar('pedidos');
         clientes = []; pedidos = []; borrados = []; guardarLS('jabelya-borrados', borrados);
       } else {
-        // Administrador: lo que ya estaba en este celular se sube al Sheet.
+        // Administrador o pedidos: lo que ya estaba en este celular se sube al Sheet.
         clientes.forEach((c) => { c._sucio = true; }); pedidos.forEach((p) => { p._sucio = true; });
       }
       sheets = { ...cred, nombre: r.nombre, rol: r.rol, ultima: 0 };
       guardarLS('jabelya-sheets', sheets);
       modoLocal = false; guardarLS('jabelya-local', false);
-      if (apiEnlace) history.replaceState(null, '', location.pathname);
+      history.replaceState(null, '', location.pathname);
       aplicarRol(); refrescar(); mostrar(INICIO);
       toast(`Bienvenido, ${r.nombre}`);
       sincronizar();
-    } catch (er) {
-      err.textContent = er.message;
-    } finally {
-      boton.disabled = false; boton.textContent = 'Entrar';
-    }
-  });
+  }
+
+  // Enlace de acceso: …/pedidos/#acceso=usuario.clave
+  const RE_ACCESO = /#acceso=([a-z0-9._-]+)\.([A-Za-z0-9]{16,})/;
+  let accesoHash = location.hash.match(RE_ACCESO);
+  async function entrarConEnlace() {
+    if (!accesoHash || MODO !== 'pedidos') return false;
+    const cred = { url: apiEnlace || sheets.url || API_PREDETERMINADA, usuario: accesoHash[1], pin: accesoHash[2] };
+    history.replaceState(null, '', location.pathname); // la clave no se queda en la barra ni en el historial
+    try { await entrarCon(cred); return true; }
+    catch (er) { mostrar('entrar'); $('#acceso-error').textContent = `No se pudo entrar con este enlace: ${er.message} Pide uno nuevo al dueño.`; return false; }
+  }
 
   $('#btn-local').addEventListener('click', () => {
     modoLocal = true; guardarLS('jabelya-local', true);
     aplicarRol(); mostrar(INICIO);
   });
 
+  // En iPhone la app instalada no comparte datos con Safari: por eso se puede pegar el enlace aquí.
+  $('#form-pegar').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    accesoHash = e.target.enlace.value.trim().match(RE_ACCESO);
+    if (!accesoHash) { $('#acceso-error').textContent = 'Ese no parece un enlace de acceso. Debe terminar en #acceso=…'; return; }
+    const api = (e.target.enlace.value.match(/[?&]api=([^&#]+)/) || [])[1];
+    if (api) sheets.url = decodeURIComponent(api);
+    await entrarConEnlace();
+  });
+
   async function salir(forzado) {
     const porSubir = clientes.filter((c) => c._sucio).length + pedidos.filter((p) => p._sucio).length + borrados.length;
     if (!forzado && !await confirmar(porSubir
       ? `Hay ${porSubir} cambio(s) sin subir y se perderán. ¿Cerrar sesión de todos modos?`
-      : '¿Cerrar sesión? Los datos siguen guardados en Google Sheets.')) return;
+      : MODO === 'pedidos' ? '¿Desconectar este celular? Para volver a entrar necesitarás un enlace de acceso nuevo del dueño.' : '¿Cerrar sesión? Los datos siguen guardados en Google Sheets.')) return;
     await DB.vaciar('clientes'); await DB.vaciar('pedidos');
     clientes = []; pedidos = []; borrados = []; guardarLS('jabelya-borrados', borrados);
     sheets = { url: sheets.url, usuario: sheets.usuario, pin: '', nombre: '', rol: '', ultima: 0 };
@@ -790,17 +814,19 @@
   function pintarCuenta() {
     const box = $('#cuenta');
     if (!conectado()) {
-      box.innerHTML = `<p class="hint">Estás usando la app solo en este celular. Para compartir los pedidos con el repartidor, conéctala a Google Sheets.</p>
+      box.innerHTML = MODO === 'pedidos'
+        ? '<p class="hint">Estás usando la app solo en este celular. Para compartir los pedidos, abre aquí el enlace de acceso que te manda el dueño.</p>'
+        : `<p class="hint">Estás usando la app solo en este celular. Para compartir los pedidos con el repartidor, conéctala a Google Sheets.</p>
         <div class="acciones"><button class="btn primario" data-c="conectar">Conectar con Google Sheets</button></div>`;
       return;
     }
     box.innerHTML = `<div class="tarjeta">
-        <b>${esc(sheets.nombre)}</b> <span class="chip">${sheets.rol === 'admin' ? 'Administrador' : 'Repartidor'}</span>
-        <p class="hint">Usuario: ${esc(sheets.usuario)}</p>
+        <b>${esc(sheets.nombre)}</b> <span class="chip">${NOMBRE_ROL[sheets.rol] || sheets.rol}</span>
+        <p class="hint">${MODO === 'dueno' ? `Usuario: ${esc(sheets.usuario)}` : 'Conectado con enlace de acceso, sin PIN.'}</p>
         <p class="hint" id="sheets-estado"></p>
         <div class="acciones">
           <button class="btn primario" data-c="sync">Sincronizar ahora</button>
-          <button class="btn" data-c="pin">Cambiar mi PIN</button>
+          ${MODO === 'dueno' ? '<button class="btn" data-c="pin">Cambiar mi PIN</button>' : ''}
           <button class="btn peligro" data-c="salir">Cerrar sesión</button>
         </div>
         <form class="form" id="form-pin" hidden>
@@ -839,7 +865,7 @@
   }
   function pintarUsuarios() {
     $('#lista-usuarios').innerHTML = usuarios.map((u) => `<li class="item" style="border-left-color:${u.activo ? 'var(--azul)' : 'var(--borde)'}">
-      <div class="cab"><h3>${esc(u.nombre)}</h3><span class="chip">${u.rol === 'admin' ? 'Administrador' : 'Repartidor'}</span></div>
+      <div class="cab"><h3>${esc(u.nombre)}</h3><span class="chip">${NOMBRE_ROL[u.rol] || u.rol}</span>${u.usuario.startsWith('cel-') ? ' <span class="chip ok">Enlace sin PIN</span>' : ''}</div>
       <div class="meta">Usuario: ${esc(u.usuario)}${u.activo ? '' : ' · <b>Desactivado</b>'}</div>
       <div class="acciones"><button class="btn chico" data-u="${esc(u.usuario)}" data-a="editar">Editar</button>
       ${u.usuario === sheets.usuario ? '' : `<button class="btn chico peligro" data-u="${esc(u.usuario)}" data-a="borrar">Borrar</button>`}</div>
@@ -870,10 +896,29 @@
       pintarUsuarios(); limpiarUsuario(); toast('Usuario guardado ✓');
     } catch (er) { toast(er.message); }
   });
-  $('#btn-enlace').addEventListener('click', async () => {
-    const enlace = `${new URL('pedidos/', document.baseURI).href}?api=${encodeURIComponent(sheets.url)}`;
-    try { await navigator.clipboard.writeText(enlace); toast('Enlace copiado. Envíalo al repartidor por WhatsApp.'); }
-    catch (er) { $('#instalar-ayuda').textContent = enlace; toast('Copia el enlace que aparece en “Instalar en el celular”.'); }
+  const fa = $('#form-acceso');
+  fa.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const boton = fa.querySelector('button.primario');
+    boton.disabled = true;
+    try {
+      const r = await llamar({ accion: 'crearAcceso', datos: { nombre: fa.nombre.value.trim(), rol: fa.rol.value } });
+      usuarios = r.usuarios; guardarLS('jabelya-usuarios', usuarios); pintarUsuarios();
+      const base = new URL('pedidos/', document.baseURI).href;
+      const api = sheets.url !== API_PREDETERMINADA ? `?api=${encodeURIComponent(sheets.url)}` : '';
+      const enlace = `${base}${api}#acceso=${r.usuario}.${r.clave}`;
+      $('#acceso-url').value = enlace;
+      $('#btn-acceso-whats').href = `https://wa.me/?text=${encodeURIComponent(`Abre este enlace para entrar a la app de pedidos de ${NEGOCIO} (sin PIN). No lo compartas con nadie más:\n${enlace}`)}`;
+      $('#acceso-nuevo').hidden = false;
+      toast('Enlace creado ✓ Mándalo ahora: no se vuelve a mostrar.');
+      fa.nombre.value = '';
+    } catch (er) { toast(er.message); }
+    boton.disabled = false;
+  });
+  $('#btn-acceso-copiar').addEventListener('click', async () => {
+    const i = $('#acceso-url');
+    try { await navigator.clipboard.writeText(i.value); toast('Enlace copiado ✓'); }
+    catch (er) { i.select(); toast('Mantén presionado el enlace para copiarlo.'); }
   });
 
   /* ---------- Instalar como app ---------- */
@@ -970,7 +1015,7 @@
   function pintarSelectRepartidor(valor) {
     const lbl = $('#lbl-repartidor');
     const activos = usuarios.filter((u) => u.activo);
-    lbl.hidden = !(conectado() && rol() === 'admin' && activos.length);
+    lbl.hidden = !(conectado() && rol() !== 'repartidor' && activos.length);
     if (lbl.hidden) { fp.repartidor.innerHTML = '<option value=""></option>'; return; }
     fp.repartidor.innerHTML = '<option value="">Sin asignar (solo lo ve el administrador)</option>' +
       activos.map((u) => `<option value="${esc(u.usuario)}">${esc(u.nombre)}${u.rol === 'admin' ? ' (administrador)' : ''}</option>`).join('');
@@ -1337,7 +1382,8 @@
     refrescar();
   }
   aplicarRol();
-  if (!conectado() && !modoLocal) mostrar('entrar'); else mostrar(INICIO);
+  if (accesoHash && MODO === 'pedidos') { mostrar('entrar'); entrarConEnlace(); }
+  else if (!conectado() && !modoLocal) mostrar('entrar'); else mostrar(INICIO);
   cargar().then(() => { if (DB.modoMemoria) toast('Este navegador no guarda datos: usa Chrome en el celular.'); sincronizar(); });
   setInterval(() => { if (document.visibilityState === 'visible') sincronizar(); }, 60000);
   addEventListener('online', () => sincronizar());

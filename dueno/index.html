@@ -35,8 +35,18 @@
     <!-- ENTRAR -->
     <section class="view" id="v-entrar" hidden>
       <img class="logo-grande" src="assets/logo.jpg" alt="Purificadora Jabel Ya´, agua pura, vida sana">
-      <h2>Entrar</h2>
-      <form id="form-entrar" class="form">
+      <h2 class="solo-dueno">Entrar</h2>
+      <div class="solo-pedidos tarjeta" id="sin-acceso">
+        <h3>Esta app no usa PIN</h3>
+        <p>Para conectarla con los pedidos de <span class="nw">Jabel Ya´</span>, abre en este celular el <b>enlace de acceso</b> que te mandó el dueño por WhatsApp. Solo se hace una vez.</p>
+        <p class="hint">El dueño lo crea en la app del Dueño → Usuarios → Accesos sin PIN.</p>
+        <form id="form-pegar" class="form">
+          <label>¿Ya instalaste la app? Pega aquí el enlace <input name="enlace" inputmode="url" autocomplete="off" placeholder="https://…/pedidos/#acceso=…"></label>
+          <button class="btn primario">Entrar con el enlace</button>
+        </form>
+        <p class="hint" id="acceso-error" role="alert"></p>
+      </div>
+      <form id="form-entrar" class="form solo-dueno">
         <label>Usuario <input name="usuario" autocomplete="username" autocapitalize="none" required placeholder="juan"></label>
         <label>PIN <input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required placeholder="••••"></label>
         <details id="entrar-avanzado">
@@ -192,7 +202,7 @@
           </div>
           <div class="row2">
             <label>Rol
-              <select name="rol"><option value="repartidor">Repartidor</option><option value="admin">Administrador</option></select>
+              <select name="rol"><option value="repartidor">Repartidor (solo sus entregas)</option><option value="pedidos">Pedidos (ve todos los pedidos)</option><option value="admin">Administrador</option></select>
             </label>
             <label>PIN (4 a 8 números) <input name="pin" inputmode="numeric" pattern="\d{4,8}" autocomplete="new-password" placeholder="Déjalo vacío para no cambiarlo"></label>
           </div>
@@ -202,7 +212,25 @@
             <button type="button" class="btn" id="btn-usuario-nuevo">Limpiar</button>
           </div>
         </form>
-        <button class="btn" id="btn-enlace">Copiar enlace para el repartidor</button>
+        <form id="form-acceso" class="form tarjeta">
+          <h3>Accesos sin PIN para la app de pedidos</h3>
+          <p class="hint">Crea un enlace para cada celular. Quien lo abre entra directo a Pedidos y reparto, sin usuario ni PIN. Si pierdes el celular, borra su acceso aquí.</p>
+          <div class="row2">
+            <label>Nombre del celular <input name="nombre" required placeholder="Celular de Pedro"></label>
+            <label>Qué puede ver
+              <select name="rol"><option value="pedidos">Todos los pedidos</option><option value="repartidor">Solo sus entregas (repartidor)</option></select>
+            </label>
+          </div>
+          <button class="btn primario">Crear enlace de acceso</button>
+          <div id="acceso-nuevo" hidden>
+            <p class="hint">Este enlace se muestra <b>solo una vez</b>. Mándalo ahora al celular:</p>
+            <input id="acceso-url" readonly>
+            <div class="acciones">
+              <button type="button" class="btn" id="btn-acceso-copiar">Copiar enlace</button>
+              <a class="btn ok" id="btn-acceso-whats" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+            </div>
+          </div>
+        </form>
       </div>
     </section>
 
@@ -224,8 +252,8 @@
       <div id="cuenta"></div>
 
 
-      <h2>Las apps de Jabel Ya´</h2>
-      <div class="apps">
+      <h2 class="solo-dueno">Las apps de Jabel Ya´</h2>
+      <div class="apps solo-dueno">
         <a class="btn" href="pedidos/">🧾 Pedidos y reparto</a>
         <a class="btn solo-admin" href="dueno/">📊 Dueño</a>
       </div>
