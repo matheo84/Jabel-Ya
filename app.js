@@ -635,7 +635,18 @@
   let modoLocal = leerLS('jabelya-local', false);
   const conectado = () => !!(sheets.url && sheets.usuario);
   const rol = () => (conectado() ? sheets.rol : 'admin');
-  const nombreUsuario = (u) => (usuarios.find((x) => x.usuario === u) || {}).nombre || (u === sheets.usuario ? sheets.nombre : u);
+  // Repartidores fijos: salen en la lista aunque el Sheet todavía no los tenga (mismo usuario que crea Codigo.gs)
+  const REPARTIDORES_BASE = ['Juan Miguel', 'Herol Armas', 'Cristian Cán', 'Rony Cosigua', 'Mario Cán', 'Claudia Cán'];
+  const slugNombre = (n) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 18);
+  function listaRepartidores() {
+    const lista = usuarios.filter((u) => u.activo && u.rol !== 'pedidos');
+    for (const nombre of REPARTIDORES_BASE) {
+      if (usuarios.some((u) => String(u.nombre).toLowerCase() === nombre.toLowerCase())) continue;
+      lista.push({ usuario: slugNombre(nombre), nombre, rol: 'repartidor', activo: true });
+    }
+    return lista;
+  }
+  const nombreUsuario = (u) => (listaRepartidores().find((x) => x.usuario === u) || usuarios.find((x) => x.usuario === u) || {}).nombre || (u === sheets.usuario ? sheets.nombre : u);
   function guardarAjustes() { guardarLS('jabelya-ajustes', ajustes); }
   let borrados = leerLS('jabelya-borrados', []);
   let sincronizando = false, otraVez = false, syncT = null, estadoSync = '', errorSync = '';
@@ -1067,8 +1078,8 @@
   /* ---------- Repartidor del pedido ---------- */
   function pintarSelectRepartidor(valor) {
     const lbl = $('#lbl-repartidor');
-    const activos = usuarios.filter((u) => u.activo && u.rol !== 'pedidos');
-    lbl.hidden = !(conectado() && rol() !== 'repartidor' && activos.length);
+    const activos = listaRepartidores();
+    lbl.hidden = !(rol() !== 'repartidor' && activos.length);
     if (lbl.hidden) { fp.repartidor.innerHTML = '<option value=""></option>'; return; }
     fp.repartidor.innerHTML = '<option value="">Sin asignar (solo lo ve el administrador)</option>' +
       activos.map((u) => `<option value="${esc(u.usuario)}">${esc(u.nombre)}${u.rol === 'admin' ? ' (administrador)' : ''}</option>`).join('');
@@ -1102,7 +1113,7 @@
     if (!u) { mostrar('nuevo'); limpiarPedido(c); toast('Primer pedido de este cliente: llena los datos.'); return; }
     const p = {
       id: uid(), clienteId: c.id, producto: u.producto, cantidad: u.cantidad, precio: u.precio, total: u.cantidad * u.precio,
-      notas: '', repartidor: usuarios.some((x) => x.usuario === u.repartidor && x.activo) ? u.repartidor : (ajustes.ultimoRepartidor || ''),
+      notas: '', repartidor: listaRepartidores().some((x) => x.usuario === u.repartidor) ? u.repartidor : (ajustes.ultimoRepartidor || ''),
       estado: 'pendiente', creado: Date.now(), entregadoEn: null, pagado: false, pagadoEn: null,
     };
     pedidos.push(p);
