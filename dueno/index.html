@@ -39,7 +39,7 @@
       <div class="solo-pedidos tarjeta" id="sin-acceso">
         <h3>Esta app no usa PIN</h3>
         <p>Para conectarla con los pedidos de <span class="nw">Jabel Ya´</span>, abre en este celular el <b>enlace de acceso</b> que te mandó el dueño por WhatsApp. Solo se hace una vez.</p>
-        <p class="hint">El dueño lo crea en la app del Dueño → Usuarios → Accesos sin PIN.</p>
+        <p class="hint">Si no lo tienes, pídeselo al dueño de la purificadora.</p>
         <form id="form-pegar" class="form">
           <label>¿Ya instalaste la app? Pega aquí el enlace <input name="enlace" inputmode="url" autocomplete="off" placeholder="https://…/pedidos/#acceso=…"></label>
           <button class="btn primario">Entrar con el enlace</button>
@@ -57,6 +57,10 @@
         <button class="btn primario">Entrar</button>
         <p class="hint" id="entrar-error" role="alert"></p>
       </form>
+      <div class="solo-pedidos instalar-entrar">
+        <button class="btn primario" data-instalar id="btn-instalar-2">📲 Instalar app</button>
+        <p class="hint" id="instalar-ayuda-2"></p>
+      </div>
       <p class="hint centro"><button class="link" id="btn-local">Usar solo en este celular, sin cuenta</button></p>
     </section>
 

@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 :root {
   color-scheme: light dark;
   --marino: #050a30;
@@ -251,3 +252,4 @@ body[data-modo=dueno][data-rol=repartidor] .tabs { display: none; }
 body:not([data-modo=pedidos]) .solo-pedidos { display: none !important; }
 #acceso-url { font-size: 14px; }
 .nw { white-space: nowrap; }
+.instalar-entrar { display: grid; gap: 6px; justify-items: center; text-align: center; margin-top: 12px; }

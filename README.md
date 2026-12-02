@@ -6,7 +6,7 @@ Aplicación para el celular de la purificadora **Jabel Ya´**, agua pura, vida s
 
 ## Dos apps, una sola hoja de Google
 
-El proyecto trae **dos apps** que usan el mismo Google Sheet. Cada una está en su propia carpeta para que se instale por separado, con su propio ícono. La dirección principal (`https://matheo84.github.io/Jabel-Ya/`) es una portada con un botón para cada app.
+El proyecto trae **dos apps** que usan el mismo Google Sheet. Cada una está en su propia carpeta para que se instale por separado, con su propio ícono. La dirección principal (`https://matheo84.github.io/Jabel-Ya/`) abre directo **Pedidos y reparto**, con su botón **📲 Instalar app**. La app del dueño no aparece en ningún lado: solo se abre escribiendo su dirección (`…/Jabel-Ya/dueno/`). Guárdala en tus favoritos o instálala en tu celular.
 
 | App | Dirección (en GitHub Pages) | Para quién | Qué tiene |
 |---|---|---|---|
@@ -42,7 +42,7 @@ Cada celular guarda una copia de los datos, así que la app sigue funcionando si
 ## Archivos del proyecto
 
 ```
-index.html             Portada con los botones de las dos apps
+index.html             Abre directo la app de pedidos (pedidos/)
 pedidos/               App de pedidos y reparto (index.html + manifest)
 dueno/                 App del dueño (index.html + manifest)
 styles.css             Colores y diseño

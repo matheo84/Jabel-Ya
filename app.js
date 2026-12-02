@@ -731,6 +731,7 @@
     fe.pin.value = '';
     $('#entrar-avanzado').open = !url;
     $('#entrar-error').textContent = '';
+    pintarInstalar();
   }
 
   fe.addEventListener('submit', async (e) => {
@@ -932,7 +933,10 @@
   });
   addEventListener('appinstalled', () => { promptInstalar = null; $('#banner-instalar').hidden = true; pintarInstalar(); toast('App instalada ✓'); });
   function pintarInstalar() {
-    const b = $('#btn-instalar'), t = $('#instalar-ayuda');
+    [['#btn-instalar', '#instalar-ayuda'], ['#btn-instalar-2', '#instalar-ayuda-2']].forEach(([bb, tt]) => pintarInstalarEn($(bb), $(tt)));
+  }
+  function pintarInstalarEn(b, t) {
+    if (!b || !t) return;
     if (instalada()) { b.hidden = true; t.textContent = 'La app ya está instalada en este celular ✓'; return; }
     b.hidden = !promptInstalar;
     t.textContent = promptInstalar ? 'Se agrega a la pantalla de inicio con el logo de Jabel Ya´.'
@@ -940,7 +944,7 @@
       : 'En Android: abre esta página en Chrome, toca el menú ⋮ y luego “Instalar app” o “Agregar a la pantalla principal”.';
   }
   $$('[data-instalar]').forEach((b) => b.addEventListener('click', async () => {
-    if (!promptInstalar) { mostrar('ajustes'); return; }
+    if (!promptInstalar) { pintarInstalar(); return; }
     promptInstalar.prompt();
     await promptInstalar.userChoice.catch(() => null);
     promptInstalar = null; $('#banner-instalar').hidden = true; pintarInstalar();
